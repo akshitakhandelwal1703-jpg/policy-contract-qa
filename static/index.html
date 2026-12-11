@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy and Contract Q&A</title>
+<style>
+:root{--bg:#eef1f4;--panel:#fff;--ink:#1b2430;--muted:#5d6b7a;--line:#cfd6de;--accent:#0f6b6b;--mark:#ffe98a;--warn:#8a3b12;--warnbg:#fbece3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:18px 28px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{font:600 20px Georgia,serif;margin:0}
+#mode{color:var(--muted);font-size:13px}
+main{display:grid;grid-template-columns:280px 1fr;gap:20px;max-width:1100px;margin:20px auto;padding:0 20px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+h2{font-size:14px;margin:0 0 10px}
+button{font:inherit;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:4px;padding:8px 14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #7fc4c4;outline-offset:2px}
+#docs{list-style:none;padding:0;margin:0 0 12px}
+#docs li{padding:8px;border:1px solid var(--line);border-radius:4px;margin-bottom:6px;cursor:pointer}
+#docs li.active{border-color:var(--accent);background:#e6f2f2}
+#docs small{display:block;color:var(--muted)}
+#hint,#uploadmsg{color:var(--muted);font-size:13px;margin-top:8px}
+#chat{display:flex;flex-direction:column;min-height:480px}
+#log{flex:1;overflow:auto;max-height:62vh;display:flex;flex-direction:column;gap:14px;padding-bottom:8px}
+.q{align-self:flex-end;background:#dde8f3;padding:8px 12px;border-radius:6px;max-width:80%}
+.a{max-width:92%}
+.a .text{font:16px/1.55 Georgia,serif}
+.nf{display:inline-block;background:var(--warnbg);color:var(--warn);border:1px solid #e8c3ae;padding:3px 10px;border-radius:4px;font-weight:600}
+.note{color:var(--muted);font-size:13px;margin-top:6px}
+details{margin-top:8px;border:1px solid var(--line);border-radius:4px;background:#fafbfc}
+summary{cursor:pointer;padding:7px 10px;font-weight:600;color:var(--accent)}
+.src{padding:2px 12px 12px}
+.quote{font:14px/1.5 Georgia,serif;border-left:3px solid var(--accent);padding-left:10px;margin:6px 0}
+mark{background:var(--mark)}
+.full{color:var(--muted);font-size:13px;white-space:pre-wrap;margin-top:6px}
+form{display:flex;gap:8px;margin-top:10px}
+input[type=text]{flex:1;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:4px}
+.empty{color:var(--muted);padding:20px 0}
+</style>
+</head>
+<body>
+<header><h1>Policy and Contract Q&amp;A</h1><span id="mode"></span></header>
+<main>
+  <section class="panel" aria-label="Document">
+    <h2>Document</h2>
+    <ul id="docs"></ul>
+    <input id="file" type="file" accept="application/pdf" hidden>
+    <button id="pick" class="ghost" type="button">Upload PDF</button>
+    <div id="uploadmsg" role="status"></div>
+    <div id="hint">PDFs are split into chunks and indexed on this computer.</div>
+  </section>
+  <section class="panel" id="chat" aria-label="Chat">
+    <div id="log" aria-live="polite"><div class="empty" id="empty">Upload a PDF, then ask a question about it. Each answer shows the page and the passage it came from.</div></div>
+    <form id="form">
+      <input id="q" type="text" placeholder="Ask about this document" aria-label="Question" disabled>
+      <button id="ask" disabled>Ask</button>
+    </form>
+  </section>
+</main>
+<script>
+let current = null;
+const $ = id => document.getElementById(id);
+const log = $("log");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function renderDocs(docs){
+  $("docs").innerHTML = docs.map(d => `<li data-n="${esc(d.name)}" class="${d.name===current?"active":""}" tabindex="0">${esc(d.name)}<small>Indexed and ready · ${d.chunks} chunks</small></li>`).join("");
+  document.querySelectorAll("#docs li").forEach(li => {
+    const pick = () => { current = li.dataset.n; renderDocs(docs); enable(); };
+    li.onclick = pick; li.onkeydown = e => e.key==="Enter" && pick();
+  });
+}
+function enable(){ $("q").disabled = $("ask").disabled = !current; if(current) $("q").placeholder = "Ask about " + current; }
+
+async function refresh(){
+  const s = await (await fetch("/api/status")).json();
+  $("mode").textContent = {claude:"Answers: Claude, grounded in retrieved passages",ollama:"Answers: local Ollama model",extractive:"Answers: quoted directly from the document"}[s.mode];
+  renderDocs(s.docs); if(!current && s.docs.length){ current = s.docs[0].name; renderDocs(s.docs);} enable();
+}
+
+$("pick").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if(!f) return;
+  $("uploadmsg").textContent = "Indexing " + f.name + "…";
+  const fd = new FormData(); fd.append("file", f);
+  const r = await fetch("/api/upload", {method:"POST", body:fd}); const d = await r.json();
+  if(!r.ok){ $("uploadmsg").textContent = d.error; return; }
+  $("uploadmsg").textContent = `${d.name}: ${d.pages} pages, ${d.chunks} chunks (${d.backend} embeddings).`;
+  current = d.name; await refresh();
+};
+
+function sourceHTML(s){
+  const q = esc(s.quote), full = esc(s.passage);
+  return `<details><summary>Source · page ${s.page}</summary><div class="src"><div class="quote"><mark>${q}</mark></div><details><summary>Full passage</summary><div class="full">${full}</div></details></div></details>`;
+}
+
+$("form").onsubmit = async e => {
+  e.preventDefault(); const q = $("q").value.trim(); if(!q || !current) return;
+  $("empty")?.remove(); $("q").value = "";
+  log.insertAdjacentHTML("beforeend", `<div class="q">${esc(q)}</div>`);
+  const holder = document.createElement("div"); holder.className = "a"; holder.textContent = "Searching the document…"; log.appendChild(holder);
+  log.scrollTop = log.scrollHeight;
+  try{
+    const r = await fetch("/api/ask", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({doc:current, question:q})});
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.error);
+    holder.innerHTML = d.found
+      ? `<div class="text">${esc(d.answer)}</div>` + d.sources.map(sourceHTML).join("")
+      : `<span class="nf">Not found in document</span><div class="note">${esc(d.note)}</div>`;
+  }catch(err){ holder.innerHTML = `<span class="nf">${esc(err.message)}</span>`; }
+  log.scrollTop = log.scrollHeight;
+};
+refresh();
+</script>
+</body>
+</html>

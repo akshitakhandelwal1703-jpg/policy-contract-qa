@@ -1,0 +1,16 @@
+question,type,answer,pages,top_score,verdict
+How many days of paid leave do new hires get?,answerable,New hires receive 18 days of paid annual leave per year. Employees receive 10 days of paid sick leave per year.,[2],0.586,CORRECT
+How many days of sick leave do employees get per year?,answerable,New hires receive 18 days of paid annual leave per year. Employees receive 10 days of paid sick leave per year.,[2],0.656,CORRECT
+When do carried over leave days expire?,answerable,Up to 5 unused annual leave days may be carried over into the next year. Carried over days expire on March 31.,[2],0.495,CORRECT
+How many days per week can I work remotely after probation?,answerable,"After completing probation, employees may work remotely up to 3 days per week with manager approval.",[3],0.702,CORRECT
+How much is the home office stipend?,answerable,"Employees receive a one-time home office stipend of $400 to buy a desk, chair, or monitor.",[3],0.524,CORRECT
+Within how many days must expense claims be submitted?,answerable,"Expense claims must be submitted within 30 days of the purchase date using the Finance portal, with receipts attached. C",[4],0.538,CORRECT
+What is the daily meal allowance during business travel?,answerable,The daily meal allowance during business travel is $50.,[4],0.611,CORRECT
+What is the minimum password length?,answerable,Passwords must be at least 14 characters long.,[5],0.6,CORRECT
+How many days of notice must I give when resigning?,answerable,Employees who resign must give 60 days written notice.,[6],0.487,CORRECT
+When do performance reviews take place?,answerable,"Formal performance reviews take place twice a year, in June and December. Reviews are based on goals agreed with your ma",[6],0.637,CORRECT
+What is the CEO's compensation?,unanswerable,Not found in document,[],0.186,CORRECTLY DECLINED
+What is the vesting schedule for employee stock options?,unanswerable,Not found in document,[],0.331,CORRECTLY DECLINED
+Does Acme provide dental insurance and what is the premium?,unanswerable,Not found in document,[],0.333,CORRECTLY DECLINED
+Can I bring my dog to the office?,unanswerable,Not found in document,[],0.297,CORRECTLY DECLINED
+What is the address of the Tokyo office?,unanswerable,Not found in document,[],0.108,CORRECTLY DECLINED

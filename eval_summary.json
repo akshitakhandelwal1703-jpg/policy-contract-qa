@@ -1,0 +1,6 @@
+{
+  "answerable_accuracy": "10/10 = 100%",
+  "false_refusal_rate": "0/10 = 0%",
+  "hallucination_rate_unanswerable": "0/5 = 0%",
+  "hallucination_rate_overall": "0/15 = 0%"
+}
