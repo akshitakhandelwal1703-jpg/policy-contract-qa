@@ -1,0 +1,5 @@
+.env
+uploads/
+index/
+__pycache__/
+*.pyc
