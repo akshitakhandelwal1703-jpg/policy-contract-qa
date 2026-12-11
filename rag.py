@@ -84,7 +84,7 @@ class Embedder:
     @property
     def threshold(self):
         # min cosine similarity of the best chunk to even attempt an answer
-        return 0.40 if self.backend == "minilm" else 0.12
+        return 0.55 if self.backend == "minilm" else 0.12
 
     def fit(self, texts):
         if self.backend == "tfidf":
@@ -212,13 +212,22 @@ def llm_mode():
     return "extractive"
 
 
+def best_sentence_score(idx, question, hits):
+    """Similarity of the single best-matching sentence among the retrieved chunks."""
+    sents = [t for c, _ in hits for t in split_sentences(c["text"])]
+    if not sents:
+        return 0.0
+    return float((idx.embedder.encode(sents) @ idx.embedder.encode([question])[0]).max())
+
+
 def answer(idx, question):
     hits = retrieve(idx, question)
     top_chunk, top_score = hits[0]
     result = {"question": question, "mode": llm_mode(), "top_score": round(top_score, 3)}
 
     # Gate 1: retrieval confidence. Nothing close enough -> decline without calling any LLM.
-    if top_score < idx.embedder.threshold:
+    gate_score = top_score if idx.embedder.backend == "tfidf" else best_sentence_score(idx, question, hits)
+    if gate_score < idx.embedder.threshold:
         return {**result, "found": False, "answer": NOT_FOUND,
                 "note": "No passage matched closely enough, so the app declines instead of guessing.",
                 "sources": []}
